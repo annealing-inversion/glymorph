@@ -6,7 +6,8 @@ import math
 import random
 
 from .font import Glyph
-from .geometry import contact_interval, densify, extend, length, outward, trim_start
+from .geometry import (clip_extension, contact_interval, densify, extension, length,
+                       lerp, outward, trim_start)
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,9 @@ class Options:
     scale_center: str = 'random'
     scale_radius: float = .35
     scale_step: float = .01
+    distribution: str = 'uniform'
+    length_extension: str = 'straight'
+    scale_sampling: str = 'adaptive'
 
     def validate(self):
         if not self.length and not self.scale:
@@ -34,6 +38,12 @@ class Options:
             raise ValueError('长度倍数必须满足 0 < length-min <= length-max')
         if not 0 < self.scale_min <= self.scale_max:
             raise ValueError('缩放倍数必须满足 0 < scale-min <= scale-max')
+        if self.distribution not in ('uniform', 'normal'):
+            raise ValueError('未知的随机分布')
+        if self.length_extension not in ('straight', 'curve'):
+            raise ValueError('未知的笔端延长方式')
+        if self.scale_sampling not in ('adaptive', 'fixed'):
+            raise ValueError('未知的局部采样方式')
         if self.length_ends not in ('both', 'start', 'end'):
             raise ValueError('未知的笔端选择')
         if self.scale_mode not in ('local', 'global') or self.scale_center not in ('random', 'center'):
@@ -54,6 +64,18 @@ def rng_for(seed, variant, char, operation):
     return random.Random(int.from_bytes(digest, 'big'))
 
 
+def sample_factor(rng, low, high, distribution):
+    """Rejection sampling avoids point masses at the ends of the range."""
+    if distribution == 'uniform':
+        return rng.uniform(low, high)
+    if low == high:
+        return low
+    while True:
+        z = rng.gauss(0., 1.)
+        if -2.5 <= z <= 2.5:
+            return low + (high-low) * ((z+2.5)/5)
+
+
 def glyph_size(glyph):
     x0, y0, x1, y1 = glyph.bounds()
     return max(x1-x0, y1-y0)
@@ -72,7 +94,9 @@ def plan_length(glyph, options):
     Geometric paths are kept separate: no guessed semantic stroke merging,
     pen-order change, smoothing, or removal of existing pen lifts.
     """
-    tolerance = options.junction_tolerance * glyph_size(glyph)
+    size = glyph_size(glyph)
+    tolerance = options.junction_tolerance * size
+    margin = 2e-7 * max(1., size, *(abs(v) for v in glyph.bounds()))
     all_segments = [(i, j, a, b) for i, stroke in enumerate(glyph.strokes)
                     for j, (a, b) in enumerate(zip(stroke, stroke[1:]))]
     # Singleton paths also participate in contact protection.
@@ -100,33 +124,43 @@ def plan_length(glyph, options):
             shrink[0] = 0.
         free = [distance > 1e-9 for distance in shrink]
         maximum = max(0., options.length_max-1)*total / max(1, sum(free))
+        if not math.isfinite(maximum):
+            raise ValueError('长度倍数过大')
         grow = [0., 0.]
         for tip_index, at_start in enumerate((True, False)):
             if not free[tip_index] or maximum == 0:
                 continue
+            if options.length_extension == 'curve':
+                # Curvature depends on the actual requested distance.
+                grow[tip_index] = maximum
+                continue
             a = stroke[0] if at_start else stroke[-1]
             dx, dy = outward(stroke, at_start)
             b = a[0]+dx*maximum, a[1]+dy*maximum
-            limit = 1.
+            limit = None
             terminal_segment = 0 if at_start else len(stroke)-2
             for other, k, c, d in all_segments:
                 if other == index and k == terminal_segment:
                     continue
                 hit = contact_interval(a, b, c, d, tolerance)
-                if hit:
-                    limit = min(limit, hit[0])
-            grow[tip_index] = max(0., maximum*limit - (1e-8*max(1., total) if limit < 1 else 0.))
+                if hit and (limit is None or hit[0] < limit):
+                    limit = hit[0]
+            grow[tip_index] = maximum if limit is None else max(0., maximum*limit-margin)
         plans.append(LengthPlan(total, tuple(shrink), tuple(grow)))
     return tuple(plans)
 
 
 def adjust_length(glyph, options, plans, rng):
     strokes = []
-    tolerance = options.junction_tolerance * glyph_size(glyph)
+    size = glyph_size(glyph)
+    tolerance = options.junction_tolerance * size
     stats = {'paths_extended': 0, 'paths_shortened': 0, 'paths_unchanged': 0,
              'paths_limited': 0}
-    for stroke, plan in zip(glyph.strokes, plans):
-        factor = rng.uniform(options.length_min, options.length_max)
+    curved = options.length_extension == 'curve'
+    margin = 2e-7 * max(1., size, *(abs(v) for v in glyph.bounds()))
+    new_segments = []
+    for index, (stroke, plan) in enumerate(zip(glyph.strokes, plans)):
+        factor = sample_factor(rng, options.length_min, options.length_max, options.distribution)
         delta = (factor-1)*plan.total
         free = [cap > 1e-9 for cap in plan.shrink]
         if delta == 0 or not any(free):
@@ -138,41 +172,76 @@ def adjust_length(glyph, options, plans, rng):
         amounts = [min(requested, cap) if allowed else 0.
                    for cap, allowed in zip(caps, free)]
         if delta > 0:
-            # Earlier paths may also have grown. Check the newly extended tips
-            # against their final positions, not only the original font paths.
-            for tip_index, at_start in enumerate((True, False)):
-                amount = amounts[tip_index]
-                if amount <= 0:
-                    continue
-                a = stroke[0] if at_start else stroke[-1]
-                dx, dy = outward(stroke, at_start)
-                b = a[0]+dx*amount, a[1]+dy*amount
-                limit = 1.
-                for previous in strokes:
-                    segments = zip(previous, previous[1:]) if len(previous) > 1 else [(previous[0], previous[0])]
-                    for c, d in segments:
-                        hit = contact_interval(a, b, c, d, tolerance)
-                        if hit:
-                            limit = min(limit, hit[0])
-                if limit < 1:
-                    amounts[tip_index] = max(0., amount*limit - 1e-8*max(1., plan.total))
-        if sum(amounts) + 1e-8 < abs(delta):
-            stats['paths_limited'] += 1
-        if sum(amounts) <= 1e-9:
-            result = stroke
-        elif delta > 0:
-            result = extend(stroke, *amounts)
+            tips = []
+            for start, amount in zip((True, False), amounts):
+                tip = extension(stroke, start, amount, curved)
+                if amount > 0:
+                    # Straight tips were checked against the source in plan_length.
+                    # Check the actual arc segments too, plus earlier extensions.
+                    obstacles = new_segments
+                    if curved:
+                        terminal = 0 if start else len(stroke)-2
+                        obstacles = new_segments.copy()
+                        for other, original in enumerate(glyph.strokes):
+                            if len(original) == 1:
+                                obstacles.append((original[0], original[0]))
+                            else:
+                                obstacles.extend((a, b) for j, (a, b) in enumerate(zip(original, original[1:]))
+                                                 if other != index or j != terminal)
+                    tip = clip_extension(tip, obstacles, tolerance, margin)
+                tips.append(tip)
+            if (len(tips[0]) > 1 and len(tips[1]) > 1 and
+                    math.dist(stroke[0], stroke[-1]) <= sum(amounts)+tolerance):
+                # Clip both against the *unclipped* opposite tip. Preferring
+                # either end leaves an unnatural spur across a small opening.
+                left, right = tips
+                tips = [clip_extension(left, tuple(zip(right, right[1:])), tolerance, margin),
+                        clip_extension(right, tuple(zip(left, left[1:])), tolerance, margin)]
+            for tip in tips:
+                new_segments.extend(zip(tip, tip[1:]))
+            amounts = [length(tip) for tip in tips]
+            result = tips[0][:0:-1] + stroke + tips[1][1:]
         else:
             result = trim_start(stroke, amounts[0])
             result = tuple(reversed(trim_start(tuple(reversed(result)), amounts[1])))
+        if sum(amounts) + 1e-8 < abs(delta):
+            stats['paths_limited'] += 1
         stats['paths_unchanged' if result == stroke else
               'paths_extended' if delta > 0 else 'paths_shortened'] += 1
         strokes.append(result)
     return glyph.with_strokes(strokes), stats
 
 
+def _adaptive(stroke, transform, center, radius, strength, step, error):
+    """Bisect curved spans, always preserving input vertices and path order."""
+    result = [transform(stroke[0])]
+
+    def append(a, b, start, end):
+        width = math.dist(a, b)
+        # The radial map's second directional derivative is bounded by
+        # 3 |factor-1| / radius. Short spans need no probes.
+        if width > step and 3*strength*width*width > 8*error*radius:
+            mid = lerp(a, b, .5)
+            distance = math.dist(mid, center)
+            if distance <= width/2 + 6*radius:
+                # Avoid skipping a narrow Gaussian between the probes. Check
+                # both quarters as well: a span can straddle an inflection.
+                middle = transform(mid)
+                if (width > radius/2 or math.dist(middle, lerp(start, end, .5)) > error
+                        or any(math.dist(transform(lerp(a, b, t)), lerp(start, end, t)) > error
+                               for t in (.25, .75))):
+                    append(a, mid, start, middle)
+                    append(mid, b, middle, end)
+                    return
+        result.append(end)
+
+    for a, b in zip(stroke, stroke[1:]):
+        append(a, b, result[-1], transform(b))
+    return tuple(result)
+
+
 def scale_glyph(glyph, options, rng):
-    factor = rng.uniform(options.scale_min, options.scale_max)
+    factor = sample_factor(rng, options.scale_min, options.scale_max, options.distribution)
     if factor == 1. or not glyph.points:
         return glyph
     x0, y0, x1, y1 = glyph.bounds()
@@ -180,7 +249,7 @@ def scale_glyph(glyph, options, rng):
         center = rng.uniform(x0, x1), rng.uniform(y0, y1)
     else:
         center = (x0+x1)/2, (y0+y1)/2
-    size = glyph_size(glyph)
+    size = max(x1-x0, y1-y0)
     if size == 0:
         return glyph
     radius = options.scale_radius * size
@@ -195,10 +264,16 @@ def scale_glyph(glyph, options, rng):
     strokes = glyph.strokes
     if options.scale_mode == 'local':
         step = min(options.scale_step*size, radius/8)
+        if step == 0 or size/step > 1_000_000:
+            raise ValueError('局部缩放采样过密，请增大采样间隔或影响半径')
         estimated = sum(max(1, math.ceil(math.dist(a, b)/step))
                         for s in strokes for a, b in zip(s, s[1:]))
         if estimated > 1_000_000:
             raise ValueError('局部缩放采样过密；请增大 --scale-step 或 --scale-radius')
+        if options.scale_sampling == 'adaptive':
+            return glyph.with_strokes(_adaptive(s, transform, center, radius,
+                                                abs(factor-1), step, .0002*size)
+                                      for s in strokes)
         strokes = tuple(densify(s, step) for s in strokes)
     return glyph.with_strokes(tuple(tuple(transform(p) for p in s) for s in strokes))
 

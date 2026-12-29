@@ -1,0 +1,31 @@
+name: Windows portable build
+
+# Manual only: no push/release triggers. Running/uploading requires authorization.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.14.4'
+          architecture: x64
+      - name: Build, extract, and verify the actual GUI executable
+        run: python packaging/build_windows.py
+      - name: Upload verified portable archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Glymorph-windows-x64
+          path: |
+            dist/Glymorph-*-windows-x64.zip
+            dist/Glymorph-*-windows-x64.sha256
+            dist/Glymorph-*-windows-x64-verification.json
+          if-no-files-found: error
+          retention-days: 14

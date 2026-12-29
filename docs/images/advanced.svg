@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="466" viewBox="0 0 1040 466" role="img" aria-labelledby="title desc">
+<title id="title">相同范围内的抽样与笔端延长</title>
+<desc id="desc">左图比较均匀与截断正态抽样。右图放大同一笔端，比较等长直线和弧线的方向。</desc>
+<rect width="100%" height="100%" rx="20" fill="#f3f6fa"/>
+<g font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<text x="32" y="46" font-size="27" fill="#172d42" text-anchor="start">相同范围内的抽样与笔端延长</text>
+<text x="32" y="79" font-size="17" fill="#526579" text-anchor="start">左图每组抽取 20,000 次。右图使用同一条示意轨迹，只延长终点。</text>
+<rect x="32" y="105" width="476" height="335" rx="12" fill="white"/>
+<rect x="532" y="105" width="476" height="335" rx="12" fill="white"/>
+<text x="56" y="144" font-size="21" fill="#172d42" text-anchor="start">倍数落在哪些位置？</text>
+<text x="556" y="144" font-size="21" fill="#172d42" text-anchor="start">笔端怎样继续？</text>
+<rect x="65" y="294.7" width="10" height="64.3" fill="#13816e" rx="1"/>
+<rect x="93" y="289.8" width="10" height="69.2" fill="#13816e" rx="1"/>
+<rect x="121" y="289.15" width="10" height="69.85" fill="#13816e" rx="1"/>
+<rect x="149" y="297.0" width="10" height="62.0" fill="#13816e" rx="1"/>
+<rect x="177" y="290.55" width="10" height="68.45" fill="#13816e" rx="1"/>
+<rect x="205" y="294.7" width="10" height="64.3" fill="#13816e" rx="1"/>
+<rect x="233" y="293.35" width="10" height="65.65" fill="#13816e" rx="1"/>
+<rect x="261" y="294.75" width="10" height="64.25" fill="#13816e" rx="1"/>
+<rect x="289" y="290.75" width="10" height="68.25" fill="#13816e" rx="1"/>
+<rect x="317" y="290.9" width="10" height="68.1" fill="#13816e" rx="1"/>
+<rect x="345" y="292.95" width="10" height="66.05" fill="#13816e" rx="1"/>
+<rect x="373" y="289.95" width="10" height="69.05" fill="#13816e" rx="1"/>
+<rect x="401" y="290.0" width="10" height="69.0" fill="#13816e" rx="1"/>
+<rect x="429" y="295.1" width="10" height="63.9" fill="#13816e" rx="1"/>
+<rect x="457" y="291.35" width="10" height="67.65" fill="#13816e" rx="1"/>
+<text x="284" y="144" font-size="17" fill="#13816e" text-anchor="start">均匀</text>
+<rect x="76" y="349.6" width="10" height="9.4" fill="#086bca" rx="1"/>
+<rect x="104" y="340.1" width="10" height="18.9" fill="#086bca" rx="1"/>
+<rect x="132" y="325.0" width="10" height="34.0" fill="#086bca" rx="1"/>
+<rect x="160" y="303.3" width="10" height="55.7" fill="#086bca" rx="1"/>
+<rect x="188" y="278.15" width="10" height="80.85" fill="#086bca" rx="1"/>
+<rect x="216" y="249.55" width="10" height="109.45" fill="#086bca" rx="1"/>
+<rect x="244" y="235.05" width="10" height="123.95" fill="#086bca" rx="1"/>
+<rect x="272" y="227.75" width="10" height="131.25" fill="#086bca" rx="1"/>
+<rect x="300" y="229.35" width="10" height="129.65" fill="#086bca" rx="1"/>
+<rect x="328" y="253.7" width="10" height="105.3" fill="#086bca" rx="1"/>
+<rect x="356" y="276.15" width="10" height="82.85" fill="#086bca" rx="1"/>
+<rect x="384" y="300.65" width="10" height="58.35" fill="#086bca" rx="1"/>
+<rect x="412" y="325.1" width="10" height="33.9" fill="#086bca" rx="1"/>
+<rect x="440" y="341.8" width="10" height="17.2" fill="#086bca" rx="1"/>
+<rect x="468" y="349.75" width="10" height="9.25" fill="#086bca" rx="1"/>
+<text x="374" y="144" font-size="17" fill="#086bca" text-anchor="start">截断正态</text>
+<text x="62" y="383" font-size="16" fill="#172d42" text-anchor="middle">0.85</text>
+<text x="272" y="383" font-size="16" fill="#172d42" text-anchor="middle">1.00</text>
+<text x="482" y="383" font-size="16" fill="#172d42" text-anchor="middle">1.15</text>
+<path d="M62 360H482" stroke="#b0becd"/>
+<text x="56" y="417" font-size="17" fill="#526579" text-anchor="start">柱越高，抽到这一档倍数的次数越多。</text>
+<polyline points="568.00,198.00 610.30,259.10 666.70,301.40 737.20,324.90 807.70,320.20 840.60,306.10" stroke="#172d42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<polyline points="840.60,306.10 966.29,252.23" stroke="#13816e" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<polyline points="568.00,198.00 610.30,259.10 666.70,301.40 737.20,324.90 807.70,320.20 840.60,306.10" stroke="#172d42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<polyline points="840.60,306.10 853.00,300.34 865.04,293.84 876.66,286.64 887.83,278.75 898.50,270.21 908.65,261.04 918.23,251.28 927.20,240.96 935.54,230.12 943.21,218.81" stroke="#086bca" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<text x="648" y="242" font-size="16" fill="#172d42" text-anchor="start">原轨迹</text>
+<text x="902" y="313" font-size="16" fill="#13816e" text-anchor="start">直线延长</text>
+<text x="861" y="196" font-size="16" fill="#086bca" text-anchor="start">曲率延续</text>
+<circle cx="840.6" cy="306.1" r="5.5" fill="#172d42" stroke="white" stroke-width="2"/>
+<text x="556" y="383" font-size="17" fill="#526579" text-anchor="start">圆点为原终点，两种新增轨迹等长。</text>
+<text x="556" y="417" font-size="17" fill="#526579" text-anchor="start">示意幅度放大至 42%，便于看清弧度。</text>
+</g></svg>

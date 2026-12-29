@@ -25,12 +25,14 @@ CASES = {
     'scale-global': Options(scale=True, scale_mode='global'),
     'scale-local': Options(scale=True),
     'combined': Options(length=True, scale=True),
+    'curve-normal': Options(length=True, scale=True, length_extension='curve', distribution='normal'),
     'identity': Options(length=True, length_min=1., length_max=1.,
                         scale=True, scale_min=1., scale_max=1.),
 }
 TITLES = {'length-shrink': '只缩短', 'length-grow': '只延长',
           'scale-global': '整字缩放', 'scale-local': '局部缩放',
-          'combined': '长短与局部缩放叠加', 'identity': '倍数为 1（不变形）'}
+          'combined': '长短与局部缩放叠加', 'curve-normal': '曲率延续与截断正态，叠加局部缩放',
+          'identity': '倍数为 1（不变形）'}
 
 
 def digest(data):
@@ -98,6 +100,7 @@ def validate_case(source, directory, mode, original_hash, count):
         changed_counts.append(changed)
         output_sizes.append(len(blob))
     check(len(names) == count, 'Variant names are not unique')
+    check(len(signatures) == manifest['distinct_variants'], 'Distinct-variant report mismatch')
     if count > 1 and mode != 'identity':
         check(len(signatures) > 1, 'Variants have identical trajectories')
     return {'changed_glyphs': changed_counts, 'bytes': output_sizes,

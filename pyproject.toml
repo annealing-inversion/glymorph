@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "glymorph"
-version = "0.3.0"
+version = "0.5.0"
 description = "Configurable stroke-length and scaling variants for trajectory gfont files"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,6 +12,9 @@ dependencies = []
 
 [project.scripts]
 glymorph = "glymorph.cli:main"
+
+[project.gui-scripts]
+glymorph-desktop = "glymorph.desktop:main"
 
 [tool.setuptools.packages.find]
 include = ["glymorph*"]

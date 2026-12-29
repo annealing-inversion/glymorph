@@ -91,6 +91,59 @@ def extend(points, start, end):
     return tuple(result)
 
 
+def extension(points, at_start, amount, curved):
+    """Trace from a tip outwards. Each chord consumes its exact length budget."""
+    tip = points[0] if at_start else points[-1]
+    if amount <= 0:
+        return (tip,)
+    dx, dy = outward(points, at_start)
+    turn = 0.
+    if curved:
+        distinct = []
+        for p in (points if at_start else reversed(points)):
+            if not distinct or p != distinct[-1]:
+                distinct.append(p)
+            if len(distinct) == 3:
+                break
+        if len(distinct) == 3:
+            _, b, c = distinct
+            u, v = math.dist(tip, b), math.dist(b, c)
+            # A sharp corner or one tiny sample gives unreliable curvature.
+            if min(u, v) >= .15 * max(u, v):
+                px, py = (b[0]-c[0])/v, (b[1]-c[1])/v
+                angle = math.atan2(px*dy - py*dx, px*dx + py*dy)
+                if abs(angle) <= math.pi/4:
+                    turn = max(-.6, min(.6, amount * 2*angle / (u+v)))
+    if abs(turn) < 1e-5:
+        return tip, (tip[0]+amount*dx, tip[1]+amount*dy)
+    steps = max(2, math.ceil(abs(turn)/.06))
+    result = [tip]
+    for i in range(steps):
+        angle = (i+.5)*turn/steps
+        s, c = math.sin(angle), math.cos(angle)
+        x, y = result[-1]
+        result.append((x + (dx*c-dy*s)*amount/steps, y + (dx*s+dy*c)*amount/steps))
+    return tuple(result)
+
+
+def clip_extension(tip, obstacles, tolerance, margin):
+    """Stop at the first protected interval, including on a curved extension."""
+    result = [tip[0]]
+    for a, b in zip(tip, tip[1:]):
+        limit = None
+        for c, d in obstacles:
+            hit = contact_interval(a, b, c, d, tolerance)
+            if hit and (limit is None or hit[0] < limit):
+                limit = hit[0]
+        if limit is not None:
+            distance = math.dist(a, b)
+            if limit*distance > margin:
+                result.append(lerp(a, b, limit-margin/distance))
+            break
+        result.append(b)
+    return tuple(result)
+
+
 def densify(points, max_step):
     result = list(points[:1])
     for a, b in zip(points, points[1:]):

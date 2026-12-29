@@ -7,10 +7,11 @@ the same coordinates and display scale; there is no per-panel normalization.
 
 from html import escape
 from pathlib import Path
+import random
 
 from glymorph.font import Glyph
 from glymorph.geometry import length
-from glymorph.transforms import Options, transform_glyph
+from glymorph.transforms import Options, sample_factor, transform_glyph
 
 
 DEMO = Glyph('木', (
@@ -146,10 +147,52 @@ def scale_diagram():
     return '\n'.join(parts)+'\n'
 
 
+def advanced_diagram():
+    parts = start(466, '相同范围内的抽样与笔端延长',
+                  '左图比较均匀与截断正态抽样。右图放大同一笔端，比较等长直线和弧线的方向。',
+                  legend='左图每组抽取 20,000 次。右图使用同一条示意轨迹，只延长终点。')
+    for x in (32, 532):
+        parts.append(f'<rect x="{x}" y="105" width="476" height="335" rx="12" fill="white"/>')
+    parts += [text(56, 144, '倍数落在哪些位置？', size=21),
+              text(556, 144, '笔端怎样继续？', size=21)]
+    green = '#13816e'
+    for series, (mode, label, color) in enumerate((('uniform', '均匀', green), ('normal', '截断正态', BLUE))):
+        rng = random.Random(42)
+        bins = [0]*15
+        for _ in range(20000):
+            value = sample_factor(rng, .85, 1.15, mode)
+            bins[min(14, int((value-.85)/.02))] += 1
+        for i, count in enumerate(bins):
+            height = count/20
+            parts.append(f'<rect x="{65+28*i+series*11}" y="{359-height}" width="10" '
+                         f'height="{height}" fill="{color}" rx="1"/>')
+        parts.append(text(284+series*90, 144, label, color=color, size=17))
+    for x, label in ((62, '0.85'), (272, '1.00'), (482, '1.15')):
+        parts.append(text(x, 383, label, size=16, anchor='middle'))
+    parts += ['<path d="M62 360H482" stroke="#b0becd"/>',
+              text(56, 417, '柱越高，抽到这一档倍数的次数越多。', size=17, color='#526579')]
+    original = Glyph('㇀', (((0., 0.), (9., 13.), (21., 22.), (36., 27.), (51., 26.), (58., 23.)),))
+    for mode, color in (('straight', green), ('curve', BLUE)):
+        options = Options(length=True, length_ends='end', length_extension=mode, length_min=1.42, length_max=1.42)
+        stroke = transform_glyph(original, options, 42, 0)[0]
+        for points, ink in [(original.strokes[0], INK), (stroke.strokes[0][len(original.strokes[0])-1:], color)]:
+            coords = ' '.join(f'{568+x*4.7:.2f},{198+y*4.7:.2f}' for x, y in points)
+            parts.append(f'<polyline points="{coords}" stroke="{ink}" stroke-width="4" '
+                         'stroke-linejoin="round" stroke-linecap="round" fill="none"/>')
+    parts += [text(648, 242, '原轨迹', size=16), text(902, 313, '直线延长', size=16, color=green),
+              text(861, 196, '曲率延续', size=16, color=BLUE),
+              '<circle cx="840.6" cy="306.1" r="5.5" fill="#172d42" stroke="white" stroke-width="2"/>',
+              text(556, 383, '圆点为原终点，两种新增轨迹等长。', size=17, color='#526579'),
+              text(556, 417, '示意幅度放大至 42%，便于看清弧度。', size=17, color='#526579'),
+              '</g></svg>']
+    return '\n'.join(parts)+'\n'
+
+
 def main():
     destination = Path(__file__).resolve().parent / 'images'
     destination.mkdir(parents=True, exist_ok=True)
-    for filename, svg in (('length.svg', length_diagram()), ('scale.svg', scale_diagram())):
+    for filename, svg in (('length.svg', length_diagram()), ('scale.svg', scale_diagram()),
+                          ('advanced.svg', advanced_diagram())):
         (destination / filename).write_text(svg, encoding='utf-8')
         print(f'Wrote {filename}')
 

@@ -2,6 +2,8 @@
 
 [返回 README](../README.md)
 
+Windows 桌面启动、打包、发行包验证和手动 CI 见 [Windows 构建与验证](windows-build.md)。
+
 ## 运行测试
 
 在项目根目录执行：
@@ -24,7 +26,7 @@ python -m unittest discover -s tests -v
 python -m tests.validate_fonts "font-a.gfont" "font-b.gfont" --output "output/validation" --workers 2
 ```
 
-脚本对每个完整字库执行只缩短、只延长、整字缩放、局部缩放、叠加变形、倍数为 1 六种测试。
+脚本对每个完整字库执行只缩短、只延长、整字缩放、局部缩放、叠加变形、曲率延续与截断正态叠加局部缩放、倍数为 1 七种测试。
 非恒等模式默认各导出两套字体，并重复生成一次叠加结果以检查随机种子复现。
 检查内容包括源文件哈希不变、完整字符集合、落笔段数、非名称元数据、附加字形字段、
 内置预览一致性、输出哈希、长短变化方向和不同变体的实际轨迹差异。
@@ -34,7 +36,19 @@ python -m tests.validate_fonts "font-a.gfont" "font-b.gfont" --output "output/va
 每个字体目录还包含独立报告和生成结果。任何字体未通过时命令返回非零退出码。
 这项测试需要用户提供字体，不属于默认单元测试，也不会自动扫描或上传字体。
 
+### 导出与读回
+
+生成时保留一份源字库和交接保护计划。逐字变形后直接写入 ZIP，只缓存需要在文件头和 ZIP 中各写一次的内置预览记录。
+ZIP 使用相对于字形库的偏移量，Windows 上保留条目原名，避免把反斜杠和斜杠两个字形混淆。程序不会把字形名称当作文件路径解压。
+关闭每份输出后重新读取磁盘文件。读回时逐字验证记录和摘要，只保留导出对比图需要的字形。
+若校验失败或收到取消请求，删除该批次临时目录。完成后将临时目录改为目标目录名。
+
 ### 如何理解差异指标
+
+每套输出的 `trajectory_sha256` 根据字符排序后的字形记录摘要计算，忽略字体名称和 ZIP 容器差异。
+`duplicate_of` 给出完全重复的首个套序（从 1 开始），无重复时为 `null`。
+`distinct_variants` 是独立轨迹集合数量，`varied_glyphs` 是批次中至少有两种记录的字符数，单套时为 0。
+重复时保留所有文件，在终端、桌面和 `manifest.json` 的 `warnings` 中提示。
 
 `changed_glyphs` 统计序列化字形记录不同的数量；仅增加采样点也可能计入，不能用于证明视觉差异。
 `manifest.json` 的 `preview_differences` 按变体顺序保存预览字符的以下指标：
@@ -47,7 +61,7 @@ python -m tests.validate_fonts "font-a.gfont" "font-b.gfont" --output "output/va
 抽样位移不是严格的几何最大值，也不是可见性评分；细小局部变化可能落在采样位置之间。
 比较前后字形时，每行所有列共用坐标范围和显示比例，避免分别归一化掩盖变化。
 旧默认 ±5% 的局部缩放在小图中可能小于线宽，应结合放大、交替对比和参数范围判断效果。
-当前采用预实验 B 方案：长短 ±15%、局部缩放 ±25%。
+当前的标准范围是长短 ±15%、局部缩放 ±25%。
 
 ## 单字参数预实验
 
@@ -72,6 +86,10 @@ python -m tests.parameter_sweep "font.gfont" --char "木" --seed 42 --count 6 --
 ```text
 glymorph/
   cli.py          命令行入口
+  desktop.py      Tk 桌面界面与主线程事件处理
+  desktop_model.py 表单适配、设置存取与后台任务队列
+  live_preview.py  句子取样、字形预览与输出大小估算
+  preview_panel.py Tk 预览与异步刷新
   pipeline.py     公共文件处理流程 / Python 接口
   font.py         已支持格式的读写
   metadata.py     加密元数据的格式封装
